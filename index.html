@@ -280,6 +280,9 @@ const IMG={
 };
 const SI=window.SITE_IMG||{};
 let ST={};try{ST=JSON.parse(localStorage.getItem('ngb_img')||'{}')}catch(e){}
+// --- 0. LINK WEBHOOK GOOGLE SHEETS (TEMPELKAN URL /exec DI SINI) ---
+const SHEET_URL = 'https://script.google.com/macros/s/AKfycbwZcGQz_bdyCx6sV2rX7q3ULNM8pCqF3mxde-y0S83HBa7N4z33PzjX_emcCnVMKR8wgA/exec';
+
 // --- 1. BACA FOTO TERTANAM + foto-situs.js (SI) + EDIT BROWSER (ST) ---
 const DEF_IMG={hero:[],logo:'',qris:'qris.jpeg',p1:'',p2:'',p3:'',p4:'',p5:'',p6:'',u1:'',u2:'',u3:'',u4:'',u5:'',u6:'',u7:'',u8:'',u9:'',u10:'',u11:'',u12:''};
 const BASE_IMG=
@@ -814,7 +817,6 @@ function render(){
   b.classList.toggle('hidden',totalBadge===0);
  });
 
- // Render tombol Pemisah Tagihan (Semua vs Kerajinan Saja vs Wisata Saja)
  const modeBar=$('#co-mode-bar');
  if(modeBar){
   modeBar.innerHTML=`
@@ -826,14 +828,12 @@ function render(){
    </div>`;
  }
 
- // Tampilkan/sembunyikan field Kunjungan Wisata & Mobil Driver jika sedang checkout Khusus Kerajinan
  const tourWrap=$('#tour-fields-wrap');
  const needTourFields=checkoutMode!=='craft';
  if(tourWrap)tourWrap.classList.toggle('hidden',!needTourFields);
  if($('#td'))$('#td').required=needTourFields;
  if($('#jp'))$('#jp').required=needTourFields;
 
- // Tampilkan/sembunyikan blok rute pengiriman paket kerajinan
  const crWrap=$('#craft-ship-wrap');
  if(crWrap){
   crWrap.classList.toggle('hidden',!tot.craftRoute.hasSouvenir);
@@ -1054,7 +1054,44 @@ function makeQrSvg(text,size=196){
  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${N+2} ${N+2}" width="${size}" height="${size}" class="mx-auto block"><rect width="${N+2}" height="${N+2}" fill="#fff"/><g fill="#111827">${rects}</g></svg>`;
 }
 
-// --- CHECKOUT LANGSUNG & PEMBAYARAN QRIS ---
+// --- KIRIM OTOMATIS KE GOOGLE SHEETS ---
+function sendOrderToGoogleSheet(o){
+ if(!SHEET_URL||!SHEET_URL.startsWith('https://script.google.com/'))return false;
+ const isCraftOnly=o.mode==='craft';
+ const payload={
+  paidAt:o.paidAt,
+  code:o.code,
+  modeTitle:o.modeTitle,
+  nama:o.nama,
+  wa:o.wa,
+  kota:o.kota,
+  tgl:isCraftOnly?'-':o.tgl,
+  jp:isCraftOnly?'-':o.jp,
+  kategori:isCraftOnly?'Pembeli Kerajinan':`${o.wn} / ${o.kat}`,
+  itemsText:o.items.map(c=>`${c.name}${c.opts.length?' ('+c.opts.join(', ')+')':''} x${c.qty} [${rp(c.price*c.qty)}]`).join(' | '),
+  pickupText:o.pickup.active?`${o.pickup.label}${o.pickup.detail?' · Jemput: '+o.pickup.detail:''} [${rp(o.pickup.total)}]`:'-',
+  tnglTotal:o.tngl.total,
+  craftText:!o.craftRoute.hasSouvenir?'-':(o.craftRoute.mode==='kirim'?`${o.craftRoute.routeName} (${o.craftRoute.courier}) -> ${o.addr}`:'Ambil di Galeri UMKM Tangkahan'),
+  craftFee:o.craftRoute.fee,
+  grand:o.grand,
+  status:'LUNAS (QRIS)',
+  cat:o.cat||'-'
+ };
+ try{
+  fetch(SHEET_URL,{
+   method:'POST',
+   mode:'no-cors',
+   keepalive:true,
+   headers:{'Content-Type':'text/plain;charset=utf-8'},
+   body:JSON.stringify(payload)
+  });
+  return true;
+ }catch(err){
+  return false;
+ }
+}
+
+// --- CHECKOUT LANGSUNG, PEMBAYARAN QRIS & OTOMATIS SHEETS + WA ---
 let curOrder=null,payTimer=null,paySecs=900;
 
 $('#f').addEventListener('submit',e=>{
@@ -1254,7 +1291,7 @@ function renderPaymentModal(){
     <div id="proof-prev"></div>
    </div>
 
-   <button type="button" onclick="confirmPaid()" class="btn w-full">✅ Konfirmasi Sudah Bayar QRIS &amp; Terbitkan Bukti</button>
+   <button type="button" onclick="confirmPaid()" class="btn w-full">✅ Konfirmasi Sudah Bayar QRIS &amp; Kirim Pesanan</button>
    <button type="button" onclick="closeM('vc')" class="chip w-full text-center text-xs">Kembali Ubah Pesanan</button>
   </div>`;
  startPayTimer();
@@ -1268,6 +1305,10 @@ function confirmPaid(){
  curOrder.paidAt=new Date().toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'});
  try{localStorage.setItem('ngb_last_order',JSON.stringify(curOrder))}catch(e){}
 
+ // 1. Kirim otomatis ke Google Sheets di latar belakang
+ const sentToSheet=sendOrderToGoogleSheet(curOrder);
+
+ // 2. Susun pesan & buka WhatsApp Admin secara otomatis
  const o=curOrder;
  const isCraftOnly=o.mode==='craft';
  const waLines=[
@@ -1293,7 +1334,9 @@ function confirmPaid(){
   ...(o.cat?[`Catatan: ${o.cat}`]:[])
  ];
  const waUrl=`https://wa.me/${ADMIN_WA}?text=${encodeURIComponent(waLines.join('\n'))}`;
+ window.open(waUrl,'_blank','noopener');
 
+ // 3. Tampilkan E-Voucher & Resi Resmi
  $('#vc').innerHTML=`
   <div class="bg-forest text-white p-4 flex items-center justify-between">
    <div>
@@ -1303,6 +1346,10 @@ function confirmPaid(){
    <button onclick="closeM('vc')" class="w-9 h-9 text-xl" aria-label="Tutup">✕</button>
   </div>
   <div class="p-4 space-y-3 text-sm">
+   <div class="bg-forest/10 border border-line rounded-xl p-2.5 text-xs text-head font-semibold">
+    ${sentToSheet?'📊 Pesanan otomatis tercatat di database admin & WhatsApp dibuka.':'📲 Membuka WhatsApp Admin untuk mengirim rincian pesanan...'}
+   </div>
+
    <div class="flex items-center gap-3 bg-bg rounded-xl p-3 border border-line">
     <div class="shrink-0 bg-white p-1.5 rounded-lg border border-line">${makeQrSvg('PAID|QRIS|'+o.code+'|'+o.grand,84)}</div>
     <div class="text-xs space-y-1">
@@ -1343,12 +1390,11 @@ function confirmPaid(){
 
    <div class="grid grid-cols-2 gap-2 pt-1">
     <button type="button" onclick="window.print()" class="chip text-center text-xs">🖨️ Cetak Bukti</button>
-    <a href="${waUrl}" target="_blank" rel="noopener" class="btn !py-2.5 text-center text-xs grid place-items-center">📲 Kirim Arsip WA</a>
+    <a href="${waUrl}" target="_blank" rel="noopener" class="btn !py-2.5 text-center text-xs grid place-items-center">📲 Kirim Ulang WA</a>
    </div>
    <button type="button" onclick="closeM('vc')" class="chip w-full text-center text-xs">Tutup</button>
   </div>`;
 
- // Hapus hanya item yang baru saja dibayar; sisa item (jika dipisah) tetap aman di keranjang
  const paidKeys=new Set(o.items.map(x=>x.key));
  cart=cart.filter(c=>!paidKeys.has(c.key));
  if(o.pickup&&o.pickup.active&&$('#co-o'))$('#co-o').value='none';
@@ -1360,7 +1406,7 @@ function confirmPaid(){
  }
  saveCart();
  onCheckoutPickupChange();
- toast(cart.length?'Pembayaran berhasil! Sisa layanan lain masih tersimpan di keranjang.':'Pembayaran QRIS berhasil! Bukti transaksi diterbitkan');
+ toast(cart.length?'Tercatat! Sisa layanan lain masih tersimpan di keranjang.':'Pesanan tercatat & E-Voucher diterbitkan');
 }
 
 // --- MODE EDIT FOTO & UPLOAD QRIS MERCHANT ---
@@ -1439,7 +1485,7 @@ function rstAll(){
  toast('Foto dikembalikan ke bawaan');
 }
 
-// --- INISIALISASI UI PEMISAH CHECKOUT & RUTE PAKET KERAJINAN ---
+// --- INISIALISASI UI PEMISAH CHECKOUT, RUTE KERAJINAN & TOMBOL WA ---
 (function init(){
  enhanceCatalog();
  const tmr=new Date(Date.now()+86400000).toISOString().slice(0,10);
@@ -1582,17 +1628,19 @@ function rstAll(){
   qBtn.onclick=()=>pick('qris');
   edBar.insertBefore(qBtn,edBar.children[4]);
  }
-// Tombol melayang Tanya-Tanya via WhatsApp
-if(!$('#wa-float')){
- const waBtn=document.createElement('a');
- waBtn.id='wa-float';
- waBtn.href=`https://wa.me/${ADMIN_WA}?text=${encodeURIComponent('Halo Admin Nining Galang Bridge Tangkahan, saya ingin tanya-tanya mengenai paket wisata / hotel / kerajinan.')}`;
- waBtn.target='_blank';
- waBtn.rel='noopener';
- waBtn.className='fixed bottom-20 right-4 z-40 bg-[#25D366] text-white font-head font-bold text-xs px-4 py-3 rounded-full shadow-lg flex items-center gap-2 hover:brightness-95';
- waBtn.innerHTML='<span>💬</span><span>Tanya Admin (WA)</span>';
- document.body.appendChild(waBtn);
-}
+
+ // 7. Tombol melayang Tanya-Tanya via WhatsApp
+ if(!$('#wa-float')){
+  const waBtn=document.createElement('a');
+  waBtn.id='wa-float';
+  waBtn.href=`https://wa.me/${ADMIN_WA}?text=${encodeURIComponent('Halo Admin Nining Galang Bridge Tangkahan, saya ingin tanya-tanya mengenai paket wisata / hotel / kerajinan.')}`;
+  waBtn.target='_blank';
+  waBtn.rel='noopener';
+  waBtn.className='fixed bottom-20 right-4 z-40 bg-[#25D366] text-white font-head font-bold text-xs px-4 py-3 rounded-full shadow-lg flex items-center gap-2 hover:brightness-95';
+  waBtn.innerHTML='<span>💬</span><span>Tanya Admin (WA)</span>';
+  document.body.appendChild(waBtn);
+ }
+
  syncTokoRoutePreview();
  renderHero();
  renderFilters();
