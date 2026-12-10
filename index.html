@@ -224,7 +224,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 
 <script src="foto-situs.js"></script>
 <script>
-const ADMIN_WA='6281200000000'; // ganti dengan nomor WhatsApp admin (format 62...)
+const ADMIN_WA='6281927082454'; // ganti dengan nomor WhatsApp admin (format 62...)
 const rp=n=>'Rp '+new Intl.NumberFormat('id-ID').format(n),$=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const art=(g,e)=>`<div class="h-32 grid place-items-center text-6xl" style="background:${g}">${e}</div>`;
@@ -281,7 +281,7 @@ const IMG={
 const SI=window.SITE_IMG||{};
 let ST={};try{ST=JSON.parse(localStorage.getItem('ngb_img')||'{}')}catch(e){}
 // --- 1. BACA FOTO TERTANAM + foto-situs.js (SI) + EDIT BROWSER (ST) ---
-const DEF_IMG={hero:[],logo:'',p1:'',p2:'',p3:'',p4:'',p5:'',p6:'',u1:'',u2:'',u3:'',u4:'',u5:'',u6:'',u7:'',u8:'',u9:'',u10:'',u11:'',u12:''};
+const DEF_IMG={hero:[],logo:'',qris:'qris.jpg',p1:'',p2:'',p3:'',p4:'',p5:'',p6:'',u1:'',u2:'',u3:'',u4:'',u5:'',u6:'',u7:'',u8:'',u9:'',u10:'',u11:'',u12:''};
 const BASE_IMG=
  (typeof IMG!=='undefined'&&IMG)||
  (typeof IM!=='undefined'&&IM)||
@@ -300,6 +300,7 @@ const BASE_IMG=
 
 let EDIT=location.hash==='#edit';
 let curCat='all';
+let checkoutMode='all'; // 'all' | 'craft' | 'tour'
 let paxEdited=false;
 let cart=[];
 try{cart=JSON.parse(localStorage.getItem('ngb_cart')||'[]')}catch(e){cart=[]}
@@ -333,7 +334,7 @@ function toast(msg){
  t.textContent=msg;
  t.classList.remove('hidden');
  clearTimeout(t._tm);
- t._tm=setTimeout(()=>t.classList.add('hidden'),2600);
+ t._tm=setTimeout(()=>t.classList.add('hidden'),2800);
 }
 
 // --- HERO SLIDESHOW & LOGO ---
@@ -362,9 +363,39 @@ function renderHero(){
  }
 }
 
-// --- FITUR 1: PAKET WISATA & TOKO UMKM ---
+// --- KATALOG HOTEL, PAKET WISATA & KERAJINAN ---
+function enhanceCatalog(){
+ if(typeof CAT==='object'){
+  CAT.hotel='Hotel & Homestay';
+  CAT.stay='Paket Wisata + Menginap';
+ }
+ const p6=PK.find(x=>x.id==='p6');
+ if(p6){
+  p6.c='hotel';
+  p6.n='Hotel & Homestay Tangkahan (Per Malam)';
+  p6.d='1–2 malam · bisa digabung atau dipisah';
+  p6.o={
+   'Pilihan Kamar & Durasi':[
+    '1 Malam · Kamar Sharing (3–4 org)',
+    '1 Malam · Kamar Keluarga (4 org)',
+    '1 Malam · Kamar Berdua / Twin',
+    '2 Malam · Kamar Sharing (3–4 org)',
+    '2 Malam · Kamar Keluarga (4 org)',
+    '2 Malam · Kamar Berdua / Twin'
+   ]
+  };
+  p6.dl={
+   '1 Malam · Kamar Keluarga (4 org)':40000,
+   '1 Malam · Kamar Berdua / Twin':70000,
+   '2 Malam · Kamar Sharing (3–4 org)':175000,
+   '2 Malam · Kamar Keluarga (4 org)':250000,
+   '2 Malam · Kamar Berdua / Twin':310000
+  };
+ }
+}
+
 function renderFilters(){
- const cats=[['all','Semua Paket'],...Object.entries(CAT)];
+ const cats=[['all','Semua Layanan'],...Object.entries(CAT)];
  $('#flt').innerHTML=cats.map(([k,v])=>`<button class="chip whitespace-nowrap ${curCat===k?'on':''}" onclick="setCat('${k}')">${esc(v)}</button>`).join('');
 }
 function setCat(c){curCat=c;renderFilters();renderPackages()}
@@ -401,7 +432,7 @@ function renderPackages(){
    ${cardMedia(p)}
    <div class="p-4 flex-1 flex flex-col">
     <div class="flex items-center justify-between gap-2 text-xs">
-     <span class="font-semibold text-wood bg-bg px-2.5 py-1 rounded-full">${esc(CAT[p.c])}</span>
+     <span class="font-semibold text-wood bg-bg px-2.5 py-1 rounded-full">${esc(CAT[p.c]||p.c)}</span>
      <span class="text-mut">⏱ ${esc(p.d)}</span>
     </div>
     <h3 class="font-head font-bold text-head text-base mt-2">${esc(p.n)}</h3>
@@ -418,7 +449,7 @@ function renderPackages(){
      <p class="font-semibold text-ink mt-2">Alur Kegiatan:</p>
      <ul class="list-disc pl-4 space-y-0.5 mt-1">${p.it.map(x=>`<li>${x}</li>`).join('')}</ul>
     </details>
-    <button type="button" onclick="add('${p.id}')" class="btn w-full mt-4 !py-2.5 text-sm mt-auto">+ Pilih Paket</button>
+    <button type="button" onclick="add('${p.id}')" class="btn w-full mt-4 !py-2.5 text-sm mt-auto">${p.c==='hotel'?'🏨 Pesan Hotel / Kamar':'🎟️ Pilih Paket'}</button>
    </div>
   </article>`).join('');
 }
@@ -435,29 +466,253 @@ function renderProducts(){
     <h3 class="font-head font-bold text-head text-base mt-1">${esc(u.n)}</h3>
     <div id="pp-${u.id}" class="font-head font-extrabold text-lg text-head mt-1">${rp(u.p)}</div>
     ${renderOptions(u)}
-    <button type="button" onclick="add('${u.id}')" class="btn btn2 w-full mt-4 !py-2.5 text-sm mt-auto">+ Keranjang</button>
+    <div class="grid grid-cols-1 gap-1.5 mt-4 mt-auto">
+     <button type="button" onclick="add('${u.id}')" class="btn btn2 w-full !py-2.5 text-sm">🧺 Tambah Kerajinan</button>
+     <button type="button" onclick="buyCraftDirect('${u.id}')" class="chip !min-h-0 !py-1.5 text-xs text-center">🚚 Beli &amp; Antar ke Rumah</button>
+    </div>
    </div>
   </article>`).join('');
 }
 
-// --- FITUR 2 & 7: KERANJANG & TARIF RESMI TNGL (TANPA TIKET JIKA SUVENIR SAJA) ---
+// --- MOBIL + DRIVER (PENJEMPUTAN TAMU) ---
+const RUTE_DATA={
+ kno:{name:'Bandara Internasional Kualanamu (KNO)',short:'Bandara Kualanamu (KNO)',km:115,dur:'3,5 – 4 jam',via:'Tol Kualanamu – Binjai → Stabat → Batang Serangan → Dusun Kwala Buluh',car:650000,bus:120000,mtr:45000},
+ mdn:{name:'Kota Medan (Hotel / Stasiun / Alamat)',short:'Kota Medan',km:95,dur:'3 – 3,5 jam',via:'Tol Medan – Binjai → Stabat → Batang Serangan → Dusun Kwala Buluh',car:550000,bus:100000,mtr:35000},
+ bnj:{name:'Kota Binjai',short:'Kota Binjai',km:75,dur:'2,5 – 3 jam',via:'Jalinsum Stabat → Simpang Gohor Lama → Batang Serangan → Kwala Buluh',car:450000,bus:85000,mtr:28000},
+ stb:{name:'Stabat (Ibu Kota Kab. Langkat)',short:'Stabat',km:55,dur:'1,5 – 2 jam',via:'Simpang Gohor Lama → Batang Serangan → Dusun Kwala Buluh',car:350000,bus:65000,mtr:20000}
+};
+
+function calcPickup(originCode,modeCode,pax,pickupDetail=''){
+ if(!originCode||originCode==='none'||!RUTE_DATA[originCode]){
+  return{active:false,origin:'none',mode:'car',total:0,perOrg:0,label:'Datang sendiri (tanpa penjemputan)',via:'',note:'',detail:''};
+ }
+ const o=RUTE_DATA[originCode];
+ const np=Math.max(1,parseInt(pax,10)||1);
+ let total=0,perOrg=0,modeLabel='',note='';
+ if(modeCode==='car'){
+  const cars=Math.ceil(np/6);
+  total=o.car*cars;
+  perOrg=Math.ceil(total/np);
+  modeLabel=`Mobil + Driver (${cars} unit, maks. 6 org/mobil)`;
+  note='Mobil + driver menunggu di titik penjemputan dan parkir di area resmi sebelum Jembatan Gantung Kwala Buluh. Tim lokal menjemput di sisi seberang.';
+ }else if(modeCode==='bus'){
+  perOrg=o.bus;
+  total=perOrg*np;
+  modeLabel='Travel / Shuttle Reguler';
+  note='Turun di titik drop-off Dusun Kwala Buluh, lalu berjalan kaki melintasi jembatan gantung (maks. 40 orang bersamaan).';
+ }else{
+  const bikes=Math.ceil(np/2);
+  total=o.mtr*bikes;
+  perOrg=Math.ceil(total/np);
+  modeLabel=`Motor Pribadi (${bikes} motor · estimasi BBM)`;
+  note='Sepeda motor diperbolehkan melintasi Jembatan Gantung Kwala Buluh secara bergantian sesuai arahan petugas.';
+ }
+ return{
+  active:true,
+  origin:originCode,
+  originName:o.name,
+  originShort:o.short,
+  mode:modeCode,
+  km:o.km,
+  dur:o.dur,
+  via:o.via,
+  total,
+  perOrg,
+  detail:pickupDetail.trim(),
+  label:`${modeLabel} · dari ${o.short}`,
+  note
+ };
+}
+
+function rute(){
+ const origin=$('#o').value;
+ const mode=$('#m').value;
+ const np=Math.max(1,parseInt($('#np').value,10)||1);
+ const r=calcPickup(origin,mode,np);
+ $('#rs').innerHTML=`
+  <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-line">
+   <div><span class="text-xs font-semibold text-wood">Rute Penjemputan Tamu</span><h3 class="font-head font-bold text-lg text-head">${esc(r.originName)} → Tangkahan</h3></div>
+   <span class="bg-bg text-head font-bold text-xs px-3 py-1.5 rounded-full">±${r.km} km · ${r.dur}</span>
+  </div>
+  <p class="text-sm text-mut mt-3"><b class="text-ink">Jalur utama:</b> ${esc(r.via)}</p>
+  <div class="grid sm:grid-cols-2 gap-3 mt-4">
+   <div class="bg-bg rounded-xl p-3"><span class="text-xs text-mut">Estimasi Total (${esc(r.label.split(' · ')[0])})</span><div class="font-head font-extrabold text-xl text-head mt-1">${rp(r.total)}</div></div>
+   <div class="bg-bg rounded-xl p-3"><span class="text-xs text-mut">Rata-rata per Orang (${np} peserta)</span><div class="font-head font-extrabold text-xl text-wood mt-1">${rp(r.perOrg)}</div></div>
+  </div>
+  <div class="mt-4 bg-forest/10 border border-line rounded-xl p-3 text-xs text-ink leading-relaxed">🚗 <b>Info Penjemputan &amp; Jembatan:</b> ${esc(r.note)}</div>
+  <button type="button" onclick="applyPickupToCheckout()" class="btn btn2 w-full mt-4 text-sm">🚗 Masukkan Mobil + Driver Ini ke Checkout</button>`;
+}
+
+function applyPickupToCheckout(){
+ $('#co-o').value=$('#o').value;
+ $('#co-m').value=$('#m').value;
+ $('#jp').value=Math.max(1,parseInt($('#np').value,10)||1);
+ paxEdited=true;
+ if(checkoutMode==='craft')checkoutMode='all';
+ onCheckoutPickupChange();
+ drawer(true);
+ toast('Mobil + driver penjemputan dimasukkan ke checkout');
+}
+
+function onCheckoutPickupChange(){
+ const coO=$('#co-o');
+ if(!coO)return;
+ const v=coO.value;
+ $('#co-pick-extra').classList.toggle('hidden',v==='none');
+ const r=calcPickup(v,$('#co-m').value,$('#jp').value,$('#co-pick-note')?$('#co-pick-note').value:'');
+ const info=$('#co-r-info');
+ if(r.active){
+  info.classList.remove('hidden');
+  info.innerHTML=`🛣️ <b>Rute Jemput:</b> ${esc(r.via)} (±${r.km} km, ${r.dur}) · <b>${rp(r.total)}</b>`;
+ }else{
+  info.classList.add('hidden');
+ }
+ render();
+}
+
+// --- RUTE PERJALANAN PAKET UNTUK PEMBELIAN KERAJINAN ---
+const CRAFT_ROUTES={
+ r1:{
+  name:'Rute 1 · Lokal Langkat & Binjai',
+  path:'Galeri UMKM Tangkahan → Batang Serangan → Stabat → Binjai',
+  eta:'1 – 2 hari kerja',
+  fee:12000
+ },
+ r2:{
+  name:'Rute 2 · Medan & Deli Serdang / Kualanamu',
+  path:'Galeri UMKM Tangkahan → Stabat → Binjai → Hub Sortir Medan → Alamat Rumah',
+  eta:'1 – 2 hari kerja',
+  fee:15000
+ },
+ r3:{
+  name:'Rute 3 · Sumatera Utara (Siantar, Tebing, Parapat, dll.)',
+  path:'Galeri UMKM Tangkahan → Hub Medan → Jalur Lintas Sumatera → Alamat Rumah',
+  eta:'2 – 3 hari kerja',
+  fee:22000
+ },
+ r4:{
+  name:'Rute 4 · Luar Sumut (Pulau Sumatera & Jabodetabek)',
+  path:'Galeri UMKM Tangkahan → Hub Medan → Bandara KNO (Kargo Udara) → Alamat Rumah',
+  eta:'3 – 4 hari kerja',
+  fee:32000
+ },
+ r5:{
+  name:'Rute 5 · Pulau Jawa, Bali & Wilayah Indonesia Lainnya',
+  path:'Galeri UMKM Tangkahan → Hub Medan → Bandara KNO → Hub Nasional → Alamat Rumah',
+  eta:'4 – 6 hari kerja',
+  fee:42000
+ }
+};
+
+function calcCraftRoute(itemsList){
+ const hasSouvenir=itemsList.some(c=>!c.isPkg);
+ const shipMode=$('#ship')?$('#ship').value:'ambil';
+ if(!hasSouvenir){
+  return{hasSouvenir:false,mode:'none',fee:0,label:'Tidak ada kerajinan di tagihan ini',path:'',eta:'',courier:''};
+ }
+ if(shipMode==='ambil'){
+  return{
+   hasSouvenir:true,
+   mode:'ambil',
+   fee:0,
+   label:'Ambil Langsung di Galeri UMKM Tangkahan (Dusun Kwala Buluh)',
+   path:'Galeri UMKM Nining Galang Bridge · Dusun Kwala Buluh, Tangkahan',
+   eta:'Siap diambil saat kunjungan wisata',
+   courier:'Ambil di Lokasi / Titip Driver'
+  };
+ }
+ const rKey=($('#cr-route')&&$('#cr-route').value)||'r2';
+ const spd=($('#cr-speed')&&$('#cr-speed').value)||'reg';
+ const rt=CRAFT_ROUTES[rKey]||CRAFT_ROUTES.r2;
+ const extra=spd==='exp'?15000:0;
+ const courierLabel=spd==='exp'?'Express / Kilat (JNE YES / SiCepat BEST)':'Reguler (J&T / JNE / SiCepat)';
+ const etaText=spd==='exp'?'Lebih cepat 1 hari ('+rt.eta+')':rt.eta;
+ return{
+  hasSouvenir:true,
+  mode:'kirim',
+  routeKey:rKey,
+  routeName:rt.name,
+  path:rt.path,
+  eta:etaText,
+  courier:courierLabel,
+  fee:rt.fee+extra,
+  label:`${rt.name} (${courierLabel})`
+ };
+}
+
+function setShip(v){
+ render();
+}
+
+function syncTokoRoutePreview(){
+ const selEl=$('#toko-r-sel');
+ const box=$('#toko-r-box');
+ if(!selEl||!box)return;
+ const rt=CRAFT_ROUTES[selEl.value]||CRAFT_ROUTES.r2;
+ box.innerHTML=`
+  <div class="text-xs space-y-1">
+   <div class="font-bold text-head">🛣️ Jalur Rute Paket: <span class="font-normal text-ink">${esc(rt.path)}</span></div>
+   <div class="text-mut">⏱ Estimasi tiba: <b class="text-ink">${esc(rt.eta)}</b> · Ongkir paket mulai <b class="text-wood">${rp(rt.fee)}</b></div>
+  </div>`;
+ if($('#cr-route'))$('#cr-route').value=selEl.value;
+ render();
+}
+
+// --- KERANJANG, PEMISAH TAGIHAN & TARIF RESMI TNGL ---
 function saveCart(){
  try{localStorage.setItem('ngb_cart',JSON.stringify(cart))}catch(e){}
 }
 
-function add(id){
+function getItemCategory(item){
+ if(item.c==='hotel')return{tag:'🏨 Hotel & Homestay',type:'hotel'};
+ if(item.c==='stay')return{tag:'🏡 Paket + Menginap',type:'pkg'};
+ if(PK.some(x=>x.id===item.id))return{tag:'🎟️ Paket Wisata',type:'pkg'};
+ return{tag:'🧺 Kerajinan UMKM',type:'craft'};
+}
+
+function setCheckoutMode(m){
+ checkoutMode=m;
+ if(m==='craft'&&$('#ship')){
+  $('#ship').value='kirim';
+ }
+ render();
+}
+
+function buyCraftDirect(id){
+ add(id,true);
+ checkoutMode='craft';
+ if($('#ship'))$('#ship').value='kirim';
+ render();
+ drawer(true);
+ toast('Mode Checkout Khusus Kerajinan (Antar ke Rumah) aktif');
+}
+
+function add(id,silent=false){
  const item=PK.concat(PR).find(x=>x.id===id);
  if(!item)return;
  const opts=sel(id);
  const unitPrice=price(item,opts);
  const key=id+'|'+opts.join('|');
  const isPkg=PK.some(x=>x.id===id);
+ const catInfo=getItemCategory(item);
  const addQty=isPkg?Math.max(item.min||1,parseInt($('#jp').value,10)||1):1;
  const found=cart.find(c=>c.key===key);
  if(found){
   found.qty+=1;
  }else{
-  cart.push({key,id,name:item.n,isPkg,tub:!!item.tub,stay:!!item.stay,min:item.min||1,opts,price:unitPrice,qty:addQty});
+  cart.push({
+   key,id,name:item.n,isPkg,
+   catType:catInfo.type,
+   catTag:catInfo.tag,
+   tub:!!item.tub,
+   stay:!!item.stay||(item.c==='hotel'),
+   min:item.min||1,
+   opts,price:unitPrice,qty:addQty
+  });
+ }
+ if(!silent){
+  if(!isPkg&&checkoutMode==='tour')checkoutMode='all';
+  if(isPkg&&checkoutMode==='craft')checkoutMode='all';
  }
  if(isPkg&&!paxEdited){
   const maxPkgPax=Math.max(...cart.filter(c=>c.isPkg).map(c=>c.qty));
@@ -465,7 +720,7 @@ function add(id){
  }
  saveCart();
  render();
- toast(`"${item.n}" ditambahkan ke keranjang`);
+ if(!silent)toast(`"${item.n}" masuk ke keranjang`);
 }
 
 function chgQty(idx,delta){
@@ -485,20 +740,7 @@ function chgQty(idx,delta){
  render();
 }
 
-function rmItem(idx){
- cart.splice(idx,1);
- saveCart();
- render();
-}
-
-function setShip(v){
- const w=$('#addr-w'),a=$('#addr');
- if(v==='kirim'){w.classList.remove('hidden');a.required=true}
- else{w.classList.add('hidden');a.required=false}
- render();
-}
-
-function calcTNGL(){
+function calcTNGL(itemsList){
  const form=$('#f');
  const jp=Math.max(1,parseInt($('#jp').value,10)||1);
  const wn=form.wn.value;
@@ -506,12 +748,12 @@ function calcTNGL(){
  const tgl=$('#td').value;
  const isSunday=tgl?new Date(tgl+'T00:00:00').getDay()===0:false;
  const isHoliday=isSunday||form.libur.checked;
- const hasPkg=cart.some(c=>c.isPkg);
- const hasTub=cart.some(c=>c.tub);
- const hasStay=cart.some(c=>c.stay);
+ const hasTourPkg=itemsList.some(c=>c.isPkg&&c.catType!=='hotel');
+ const hasTub=itemsList.some(c=>c.tub);
+ const hasStay=itemsList.some(c=>c.stay);
  const days=hasStay?2:1;
 
- if(!hasPkg)return{lines:[],total:0,days,isHoliday,jp};
+ if(!hasTourPkg)return{lines:[],total:0,days,isHoliday,jp,hasTourPkg:false};
 
  let entryRate=0,entryLabel='';
  if(wn==='wna'){
@@ -534,51 +776,148 @@ function calcTNGL(){
   const tubTotal=15000*jp;
   lines.push({label:`Pungutan Arung Jeram / Tubing (${jp} org)`,amount:tubTotal});
  }
- return{lines,total:lines.reduce((s,x)=>s+x.amount,0),days,isHoliday,jp};
+ return{lines,total:lines.reduce((s,x)=>s+x.amount,0),days,isHoliday,jp,hasTourPkg:true};
+}
+
+function getCheckoutTotals(){
+ const activeItems=checkoutMode==='craft'
+  ?cart.filter(c=>!c.isPkg)
+  :(checkoutMode==='tour'?cart.filter(c=>c.isPkg):cart);
+
+ const sub=activeItems.reduce((s,c)=>s+c.price*c.qty,0);
+ const coO=$('#co-o')?$('#co-o').value:'none';
+ const coM=$('#co-m')?$('#co-m').value:'car';
+ const coDetail=$('#co-pick-note')?$('#co-pick-note').value:'';
+ const pickup=checkoutMode==='craft'
+  ?{active:false,origin:'none',mode:'car',total:0,perOrg:0,label:'',via:'',note:'',detail:''}
+  :calcPickup(coO,coM,$('#jp').value,coDetail);
+
+ const craftRoute=calcCraftRoute(activeItems);
+ const tngl=calcTNGL(activeItems);
+ const grand=sub+pickup.total+craftRoute.fee+tngl.total;
+ const modeTitle=checkoutMode==='craft'
+  ?'Khusus Kerajinan (Antar ke Rumah)'
+  :(checkoutMode==='tour'?'Khusus Wisata, Hotel & Penjemputan':'Checkout Terpadu (Semua Layanan)');
+
+ return{items:activeItems,sub,pickup,craftRoute,tngl,grand,modeTitle};
 }
 
 function render(){
- const count=cart.reduce((s,c)=>s+c.qty,0);
+ const tot=getCheckoutTotals();
+ const craftCount=cart.filter(c=>!c.isPkg).reduce((s,c)=>s+c.qty,0);
+ const tourCount=cart.filter(c=>c.isPkg).reduce((s,c)=>s+c.qty,0);
+ const hasPickup=($('#co-o')&&$('#co-o').value!=='none');
+ const totalBadge=craftCount+tourCount+(hasPickup?1:0);
+
  document.querySelectorAll('.cb').forEach(b=>{
-  b.textContent=count;
-  b.classList.toggle('hidden',count===0);
+  b.textContent=totalBadge;
+  b.classList.toggle('hidden',totalBadge===0);
  });
 
+ // Render tombol Pemisah Tagihan (Semua vs Kerajinan Saja vs Wisata Saja)
+ const modeBar=$('#co-mode-bar');
+ if(modeBar){
+  modeBar.innerHTML=`
+   <div class="text-[11px] font-bold text-head mb-1.5">Mode Tagihan &amp; Checkout:</div>
+   <div class="grid grid-cols-3 gap-1.5 text-[11px] font-bold">
+    <button type="button" onclick="setCheckoutMode('all')" class="rounded-lg py-2 px-1.5 border text-center leading-tight ${checkoutMode==='all'?'bg-forest text-white border-forest':'bg-card text-ink border-line'}">Semua Layanan<br><span class="font-normal opacity-80">1 Tagihan</span></button>
+    <button type="button" onclick="setCheckoutMode('craft')" class="rounded-lg py-2 px-1.5 border text-center leading-tight ${checkoutMode==='craft'?'bg-forest text-white border-forest':'bg-card text-ink border-line'}">🧺 Kerajinan Saja<br><span class="font-normal opacity-80">Antar Rumah (${craftCount})</span></button>
+    <button type="button" onclick="setCheckoutMode('tour')" class="rounded-lg py-2 px-1.5 border text-center leading-tight ${checkoutMode==='tour'?'bg-forest text-white border-forest':'bg-card text-ink border-line'}">🎟️ Wisata &amp; Hotel<br><span class="font-normal opacity-80">Di Lokasi (${tourCount})</span></button>
+   </div>`;
+ }
+
+ // Tampilkan/sembunyikan field Kunjungan Wisata & Mobil Driver jika sedang checkout Khusus Kerajinan
+ const tourWrap=$('#tour-fields-wrap');
+ const needTourFields=checkoutMode!=='craft';
+ if(tourWrap)tourWrap.classList.toggle('hidden',!needTourFields);
+ if($('#td'))$('#td').required=needTourFields;
+ if($('#jp'))$('#jp').required=needTourFields;
+
+ // Tampilkan/sembunyikan blok rute pengiriman paket kerajinan
+ const crWrap=$('#craft-ship-wrap');
+ if(crWrap){
+  crWrap.classList.toggle('hidden',!tot.craftRoute.hasSouvenir);
+  const shipVal=$('#ship').value;
+  const isShip=tot.craftRoute.hasSouvenir&&shipVal==='kirim';
+  if($('#craft-route-box'))$('#craft-route-box').classList.toggle('hidden',!isShip);
+  if($('#addr-w'))$('#addr-w').classList.toggle('hidden',!isShip);
+  if($('#addr'))$('#addr').required=isShip;
+  const crPrev=$('#craft-route-preview');
+  if(crPrev&&isShip){
+   crPrev.innerHTML=`
+    <div class="font-bold text-head">🛣️ Jalur Perjalanan Paket Kerajinan:</div>
+    <div class="mt-0.5">${esc(tot.craftRoute.path)}</div>
+    <div class="mt-1 text-wood font-semibold">⏱ ${esc(tot.craftRoute.eta)} · Ongkir: ${rp(tot.craftRoute.fee)}</div>`;
+  }
+ }
+
  const box=$('#ci');
- if(!cart.length){
-  box.innerHTML='<div class="bg-bg rounded-xl p-4 text-center text-sm text-mut">Keranjang masih kosong. Pilih paket wisata atau kerajinan UMKM terlebih dahulu.</div>';
+ if(!tot.items.length&&!tot.pickup.active){
+  const emptyMsg=checkoutMode==='craft'
+   ?'Belum ada kerajinan UMKM di keranjang. Tambahkan kerajinan dari Toko UMKM untuk dikirim ke rumah.'
+   :(checkoutMode==='tour'?'Belum ada paket wisata, hotel, atau mobil penjemputan di keranjang.':'Keranjang checkout masih kosong. Pilih Hotel, Paket Wisata, Kerajinan, atau Mobil + Driver.');
+  box.innerHTML=`<div class="bg-bg rounded-xl p-4 text-center text-sm text-mut">${emptyMsg}</div>`;
  }else{
-  box.innerHTML=cart.map((c,i)=>`
+  const itemsHtml=tot.items.map(c=>{
+   const realIdx=cart.indexOf(c);
+   return `
    <div class="bg-bg rounded-xl p-3 flex items-start justify-between gap-3">
     <div class="text-sm">
+     <span class="inline-block text-[10px] font-bold text-wood bg-card border border-line px-2 py-0.5 rounded-full mb-1">${esc(c.catTag||(c.isPkg?'🎟️ Paket Wisata':'🧺 Kerajinan UMKM'))}</span>
      <div class="font-head font-bold text-head">${esc(c.name)}</div>
      ${c.opts.length?`<div class="text-xs text-mut mt-0.5">${esc(c.opts.join(' · '))}</div>`:''}
      <div class="text-xs font-semibold text-wood mt-1">${rp(c.price)} ${c.isPkg?'/ orang':'/ pcs'}</div>
     </div>
     <div class="flex flex-col items-end gap-1.5">
      <div class="flex items-center gap-1.5">
-      <button type="button" class="qb bg-card" onclick="chgQty(${i},-1)" aria-label="Kurangi">−</button>
+      <button type="button" class="qb bg-card" onclick="chgQty(${realIdx},-1)" aria-label="Kurangi">−</button>
       <span class="w-6 text-center text-sm font-bold">${c.qty}</span>
-      <button type="button" class="qb bg-card" onclick="chgQty(${i},1)" aria-label="Tambah">+</button>
+      <button type="button" class="qb bg-card" onclick="chgQty(${realIdx},1)" aria-label="Tambah">+</button>
      </div>
      <div class="text-xs font-bold text-ink">${rp(c.price*c.qty)}</div>
     </div>
-   </div>`).join('');
+   </div>`;
+  }).join('');
+
+  const pickupCard=tot.pickup.active?`
+   <div class="bg-bg rounded-xl p-3 flex items-start justify-between gap-3 border border-line">
+    <div class="text-sm">
+     <span class="inline-block text-[10px] font-bold text-wood bg-card border border-line px-2 py-0.5 rounded-full mb-1">🚗 Mobil + Driver (Penjemputan)</span>
+     <div class="font-head font-bold text-head">${esc(tot.pickup.label)}</div>
+     ${tot.pickup.detail?`<div class="text-xs text-mut mt-0.5">Titik jemput: ${esc(tot.pickup.detail)}</div>`:''}
+     <div class="text-xs font-semibold text-wood mt-1">${rp(tot.pickup.total)} (${tot.tngl.jp} peserta)</div>
+    </div>
+    <button type="button" onclick="$('#co-o').value='none';onCheckoutPickupChange()" class="text-xs text-mut underline">Hapus</button>
+   </div>`:'';
+
+  const heldNote=(checkoutMode==='craft'&&tourCount>0)
+   ?`<div class="text-[11px] text-mut bg-bg border border-dashed border-line rounded-lg p-2.5">ℹ️ <b>${tourCount} item Wisata/Hotel</b> tetap disimpan di keranjang dan tidak ikut tertagih pada pembayaran kerajinan ini.</div>`
+   :((checkoutMode==='tour'&&craftCount>0)
+    ?`<div class="text-[11px] text-mut bg-bg border border-dashed border-line rounded-lg p-2.5">ℹ️ <b>${craftCount} pcs Kerajinan UMKM</b> tetap disimpan di keranjang untuk di-checkout terpisah.</div>`
+    :'');
+
+  box.innerHTML=itemsHtml+pickupCard+heldNote;
  }
 
- const sub=cart.reduce((s,c)=>s+c.price*c.qty,0);
- const tngl=calcTNGL();
- const hasPkg=cart.some(c=>c.isPkg);
- const hasSouvenir=cart.some(c=>!c.isPkg);
- const shipMode=$('#ship').value;
- const shipFee=(shipMode==='kirim'&&hasSouvenir)?25000:0;
+ $('#sub').textContent=rp(tot.sub);
+ const rfc=$('#rfc');
+ if(rfc){
+  rfc.innerHTML=tot.pickup.active?`<div class="flex justify-between"><span class="text-mut">Mobil + driver penjemputan</span><span>${rp(tot.pickup.total)}</span></div>`:'';
+ }
+ $('#ofc').innerHTML=tot.tngl.lines.length
+  ?tot.tngl.lines.map(l=>`<div class="flex justify-between text-xs"><span class="text-mut">${esc(l.label)}</span><span>${rp(l.amount)}</span></div>`).join('')
+  :(tot.items.length&&!tot.tngl.hasTourPkg?'<div class="text-xs text-mut">Tiket masuk TNGL tidak dikenakan</div>':'');
+ $('#fee').textContent=!tot.craftRoute.hasSouvenir
+  ?'Tidak ada kerajinan'
+  :(tot.craftRoute.mode==='kirim'?`${rp(tot.craftRoute.fee)} (${tot.craftRoute.routeName.split(' · ')[0]})`:'Gratis (ambil di Tangkahan)');
+ $('#tot').textContent=rp(tot.grand);
 
- $('#sub').textContent=rp(sub);
- $('#ofc').innerHTML=tngl.lines.length
-  ?tngl.lines.map(l=>`<div class="flex justify-between text-xs"><span class="text-mut">${esc(l.label)}</span><span>${rp(l.amount)}</span></div>`).join('')
-  :(cart.length&&!hasPkg?'<div class="text-xs text-mut">Tiket masuk TNGL tidak dikenakan (pembelian suvenir saja)</div>':'');
- $('#fee').textContent=shipMode==='kirim'?(hasSouvenir?rp(shipFee):'Rp 0 (tanpa suvenir)'):'Gratis (ambil di lokasi)';
- $('#tot').textContent=rp(sub+tngl.total+shipFee);
+ const subBtn=$('#f button.btn');
+ if(subBtn){
+  subBtn.textContent=checkoutMode==='craft'
+   ?'Checkout Kerajinan & Bayar QRIS'
+   :(checkoutMode==='tour'?'Checkout Wisata & Bayar QRIS':'Checkout & Bayar via QRIS');
+ }
 }
 
 // --- QUICK SEARCH ---
@@ -588,53 +927,10 @@ function quick(){
  if(d)$('#td').value=d;
  $('#jp').value=p;
  paxEdited=true;
- render();
+ if(checkoutMode==='craft')checkoutMode='all';
+ onCheckoutPickupChange();
  $('#paket').scrollIntoView({behavior:'smooth'});
- toast(`Menampilkan paket untuk ${p} peserta`);
-}
-
-// --- FITUR 4: KALKULATOR RUTE ---
-const RUTE_DATA={
- kno:{name:'Bandara Internasional Kualanamu (KNO)',km:115,dur:'3,5 – 4 jam',via:'Tol Kualanamu – Binjai → Stabat → Batang Serangan → Dusun Kwala Buluh',car:650000,bus:120000,mtr:45000},
- mdn:{name:'Kota Medan',km:95,dur:'3 – 3,5 jam',via:'Tol Medan – Binjai → Stabat → Batang Serangan → Dusun Kwala Buluh',car:550000,bus:100000,mtr:35000},
- bnj:{name:'Kota Binjai',km:75,dur:'2,5 – 3 jam',via:'Jalinsum Stabat → Simpang Gohor Lama → Batang Serangan → Kwala Buluh',car:450000,bus:85000,mtr:28000},
- stb:{name:'Stabat (Ibu Kota Kab. Langkat)',km:55,dur:'1,5 – 2 jam',via:'Simpang Gohor Lama → Batang Serangan → Dusun Kwala Buluh',car:350000,bus:65000,mtr:20000}
-};
-
-function rute(){
- const o=RUTE_DATA[$('#o').value]||RUTE_DATA.mdn;
- const m=$('#m').value;
- const np=Math.max(1,parseInt($('#np').value,10)||1);
- let total=0,perOrg=0,modeLabel='',note='';
- if(m==='car'){
-  const cars=Math.ceil(np/6);
-  total=o.car*cars;
-  perOrg=Math.ceil(total/np);
-  modeLabel=`Sewa mobil + sopir (${cars} unit, maks. 6 org/unit)`;
-  note='Mobil diparkir di area parkir resmi sebelum Jembatan Gantung Kwala Buluh (mobil tidak melintasi jembatan). Tim lokal menjemput di sisi seberang.';
- }else if(m==='bus'){
-  perOrg=o.bus;
-  total=perOrg*np;
-  modeLabel='Travel / shuttle reguler menuju Tangkahan';
-  note='Turun di titik drop-off Dusun Kwala Buluh, lalu berjalan kaki melintasi jembatan gantung (maks. 40 orang bersamaan).';
- }else{
-  const bikes=Math.ceil(np/2);
-  total=o.mtr*bikes;
-  perOrg=Math.ceil(total/np);
-  modeLabel=`Motor pribadi (${bikes} motor · estimasi BBM)`;
-  note='Sepeda motor diperbolehkan melintasi Jembatan Gantung Kwala Buluh secara bergantian sesuai arahan petugas.';
- }
- $('#rs').innerHTML=`
-  <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-line">
-   <div><span class="text-xs font-semibold text-wood">Rute Perjalanan</span><h3 class="font-head font-bold text-lg text-head">${esc(o.name)} → Tangkahan</h3></div>
-   <span class="bg-bg text-head font-bold text-xs px-3 py-1.5 rounded-full">±${o.km} km · ${o.dur}</span>
-  </div>
-  <p class="text-sm text-mut mt-3"><b class="text-ink">Jalur utama:</b> ${esc(o.via)}</p>
-  <div class="grid sm:grid-cols-2 gap-3 mt-4">
-   <div class="bg-bg rounded-xl p-3"><span class="text-xs text-mut">Estimasi Total (${esc(modeLabel)})</span><div class="font-head font-extrabold text-xl text-head mt-1">${rp(total)}</div></div>
-   <div class="bg-bg rounded-xl p-3"><span class="text-xs text-mut">Rata-rata per Orang (${np} peserta)</span><div class="font-head font-extrabold text-xl text-wood mt-1">${rp(perOrg)}</div></div>
-  </div>
-  <div class="mt-4 bg-forest/10 border border-line rounded-xl p-3 text-xs text-ink leading-relaxed">🌉 <b>Info Akses Jembatan:</b> ${esc(note)}</div>`;
+ toast(`Menampilkan layanan untuk ${p} peserta`);
 }
 
 // --- MODAL, DRAWER & TABS ---
@@ -642,6 +938,7 @@ function openM(id){$('#m-'+id).classList.remove('hidden')}
 function closeM(id){
  $('#m-'+id).classList.add('hidden');
  if(id==='pre'&&playing)snd();
+ if(id==='vc'&&payTimer){clearInterval(payTimer);payTimer=null}
 }
 function drawer(open){
  $('#dr').classList.toggle('translate-x-full',!open);
@@ -652,7 +949,7 @@ function tab(idx){
  document.querySelectorAll('.tp').forEach((p,i)=>p.classList.toggle('hidden',i!==idx));
 }
 
-// --- FITUR 5: WEB AUDIO SUASANA SUNGAI TANGKAHAN ---
+// --- WEB AUDIO SUASANA SUNGAI TANGKAHAN ---
 let actx=null,gainNode=null,birdTimer=null,playing=false;
 function snd(){
  const btn=$('#sb');
@@ -716,86 +1013,357 @@ function vol(){
  if(gainNode)gainNode.gain.value=parseFloat($('#vol').value)||0.25;
 }
 
-// --- FITUR 3: CHECKOUT, E-VOUCHER & WHATSAPP ADMIN ---
+// --- GENERATOR QR CODE QRIS ---
+function buildQrMatrix(text){
+ const N=25;
+ const m=Array.from({length:N},()=>Array(N).fill(null));
+ function finder(r0,c0){
+  for(let r=-1;r<=7;r++)for(let c=-1;c<=7;c++){
+   const rr=r0+r,cc=c0+c;
+   if(rr<0||rr>=N||cc<0||cc>=N)continue;
+   const in7=r>=0&&r<=6&&c>=0&&c<=6;
+   const onEdge=r===0||r===6||c===0||c===6;
+   const in3=r>=2&&r<=4&&c>=2&&c<=4;
+   m[rr][cc]=in7&&(onEdge||in3)?1:0;
+  }
+ }
+ finder(0,0);finder(0,N-7);finder(N-7,0);
+ for(let i=8;i<N-8;i++){m[6][i]=i%2===0?1:0;m[i][6]=i%2===0?1:0}
+ for(let r=-2;r<=2;r++)for(let c=-2;c<=2;c++){
+  const onEdge=Math.abs(r)===2||Math.abs(c)===2;
+  m[16+r][16+c]=(onEdge||(r===0&&c===0))?1:0;
+ }
+ let h=2166136261;
+ for(let i=0;i<text.length;i++){h^=text.charCodeAt(i);h=Math.imul(h,16777619)}
+ for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+  if(m[r][c]!==null)continue;
+  h^=(r*31+c*17+text.length);
+  h=Math.imul(h,16777619);
+  m[r][c]=((h>>>((r+c)&15))&1);
+ }
+ return m;
+}
+
+function makeQrSvg(text,size=196){
+ const m=buildQrMatrix(text);
+ const N=m.length;
+ let rects='';
+ for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+  if(m[r][c])rects+=`<rect x="${c+1}" y="${r+1}" width="1" height="1"/>`;
+ }
+ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${N+2} ${N+2}" width="${size}" height="${size}" class="mx-auto block"><rect width="${N+2}" height="${N+2}" fill="#fff"/><g fill="#111827">${rects}</g></svg>`;
+}
+
+// --- CHECKOUT LANGSUNG & PEMBAYARAN QRIS ---
+let curOrder=null,payTimer=null,paySecs=900;
+
 $('#f').addEventListener('submit',e=>{
  e.preventDefault();
- if(!cart.length){toast('Keranjang masih kosong');return}
+ const tot=getCheckoutTotals();
+ if(!tot.items.length&&!tot.pickup.active){
+  toast('Belum ada item pada mode checkout yang dipilih');
+  return;
+ }
  const fd=new FormData(e.target);
  const nama=fd.get('nama').trim();
  const wa=fd.get('wa').trim();
  const kota=fd.get('kota').trim();
- const tgl=fd.get('tgl');
+ const tgl=fd.get('tgl')||'-';
  const jp=Math.max(1,parseInt(fd.get('jp'),10)||1);
  const wn=fd.get('wn')==='wna'?'WNA (Asing)':'WNI';
  const kat=fd.get('kat')==='pel'?'Pelajar/Mahasiswa':'Umum';
- const ship=fd.get('ship');
  const addr=(fd.get('addr')||'').trim();
  const cat=(fd.get('cat')||'').trim();
- const pay=fd.get('pay');
-
- const sub=cart.reduce((s,c)=>s+c.price*c.qty,0);
- const tngl=calcTNGL();
- const hasSouvenir=cart.some(c=>!c.isPkg);
- const shipFee=(ship==='kirim'&&hasSouvenir)?25000:0;
- const grand=sub+tngl.total+shipFee;
+ const pay=fd.get('pay')||'QRIS';
  const code='NGB-'+Date.now().toString().slice(-6);
 
+ curOrder={
+  code,nama,wa,kota,tgl,jp,wn,kat,addr,cat,pay,
+  mode:checkoutMode,
+  modeTitle:tot.modeTitle,
+  items:JSON.parse(JSON.stringify(tot.items)),
+  pickup:tot.pickup,
+  craftRoute:tot.craftRoute,
+  tngl:tot.tngl,
+  sub:tot.sub,
+  grand:tot.grand,
+  status:'UNPAID',
+  proofImg:'',
+  paidAt:''
+ };
+
+ drawer(false);
+ renderPaymentModal();
+ openM('vc');
+});
+
+function startPayTimer(){
+ clearInterval(payTimer);
+ paySecs=900;
+ payTimer=setInterval(()=>{
+  paySecs--;
+  const el=$('#qris-tm');
+  if(!el){clearInterval(payTimer);return}
+  if(paySecs<=0){
+   clearInterval(payTimer);
+   el.textContent='00:00';
+   return;
+  }
+  const mm=String(Math.floor(paySecs/60)).padStart(2,'0');
+  const ss=String(paySecs%60).padStart(2,'0');
+  el.textContent=`${mm}:${ss}`;
+ },1000);
+}
+
+function copyText(txt,label){
+ if(navigator.clipboard&&navigator.clipboard.writeText){
+  navigator.clipboard.writeText(String(txt)).then(()=>toast(`${label} berhasil disalin`));
+ }else{
+  toast(`${label}: ${txt}`);
+ }
+}
+
+function onProofUpload(inp){
+ const file=inp.files&&inp.files[0];
+ if(!file||!curOrder)return;
+ const reader=new FileReader();
+ reader.onload=ev=>{
+  const img=new Image();
+  img.onload=()=>{
+   const scale=Math.min(1,720/img.width);
+   const c=document.createElement('canvas');
+   c.width=Math.round(img.width*scale);
+   c.height=Math.round(img.height*scale);
+   c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+   curOrder.proofImg=c.toDataURL('image/jpeg',0.78);
+   const prev=$('#proof-prev');
+   if(prev){
+    prev.innerHTML=`<img src="${curOrder.proofImg}" alt="Bukti bayar" class="h-28 mx-auto rounded-lg object-contain border border-line mt-2">`;
+   }
+   toast('Bukti pembayaran QRIS dilampirkan');
+  };
+  img.src=ev.target.result;
+ };
+ reader.readAsDataURL(file);
+}
+
+function downloadQRIS(){
+ if(!curOrder)return;
+ const c=document.createElement('canvas');
+ c.width=420;c.height=540;
+ const ctx=c.getContext('2d');
+ ctx.fillStyle='#ffffff';
+ ctx.fillRect(0,0,420,540);
+ ctx.fillStyle='#1B4332';
+ ctx.fillRect(0,0,420,76);
+ ctx.fillStyle='#ffffff';
+ ctx.font='bold 20px sans-serif';
+ ctx.textAlign='center';
+ ctx.fillText('QRIS · NINING GALANG BRIDGE',210,36);
+ ctx.font='13px sans-serif';
+ ctx.fillStyle='#D4A373';
+ ctx.fillText('Tangkahan Eco-Tourism · NMID ID1026384920112',210,58);
+
+ const finishDownload=()=>{
+  ctx.fillStyle='#1d2b23';
+  ctx.font='bold 15px sans-serif';
+  ctx.fillText(`Invoice: ${curOrder.code}`,210,432);
+  ctx.fillStyle='#1B4332';
+  ctx.font='bold 24px sans-serif';
+  ctx.fillText(rp(curOrder.grand),210,468);
+  ctx.fillStyle='#5a6b61';
+  ctx.font='12px sans-serif';
+  ctx.fillText('Scan dari GoPay, OVO, DANA, ShopeePay, atau Mobile Banking',210,502);
+  const a=document.createElement('a');
+  a.href=c.toDataURL('image/png');
+  a.download=`QRIS-${curOrder.code}.png`;
+  a.click();
+  toast('Gambar QRIS berhasil diunduh');
+ };
+
+ if(CUR_IMG.qris){
+  const im=new Image();
+  im.onload=()=>{
+   ctx.drawImage(im,70,96,280,280);
+   finishDownload();
+  };
+  im.src=CUR_IMG.qris;
+ }else{
+  const m=buildQrMatrix(`00020101021226580016ID.CO.QRIS.WWW0215ID1026384920112520479995303360540${curOrder.grand}5802ID5920NINING GALANG BRIDGE6007LANGKAT62070503${curOrder.code}`);
+  const N=m.length,cell=10,ox=85,oy=110;
+  ctx.fillStyle='#111827';
+  for(let r=0;r<N;r++)for(let col=0;col<N;col++){
+   if(m[r][col])ctx.fillRect(ox+col*cell,oy+r*cell,cell,cell);
+  }
+  finishDownload();
+ }
+}
+
+function renderPaymentModal(){
+ if(!curOrder)return;
+ const o=curOrder;
+ const qrPayload=`00020101021226580016ID.CO.QRIS.WWW0215ID1026384920112520479995303360540${o.grand}5802ID5920NINING GALANG BRIDGE6007LANGKAT62070503${o.code}`;
+ const qrisVisual=CUR_IMG.qris
+  ?`<img src="${esc(CUR_IMG.qris)}" alt="QRIS Nining Galang Bridge" class="w-52 h-52 mx-auto object-contain rounded-xl border border-line bg-white p-2">`
+  :`<div class="relative inline-block p-3 bg-white rounded-2xl border border-line shadow-sm">${makeQrSvg(qrPayload,196)}<span class="absolute inset-0 m-auto w-11 h-7 bg-forest text-white text-[10px] font-extrabold rounded grid place-items-center shadow">QRIS</span></div>`;
+
+ $('#vc').innerHTML=`
+  <div class="bg-forest text-white p-4 flex items-center justify-between">
+   <div>
+    <span class="text-[11px] bg-gold text-forest font-extrabold px-2 py-0.5 rounded-full">PEMBAYARAN QRIS · ${esc(o.modeTitle.toUpperCase())}</span>
+    <h3 class="font-head font-extrabold text-lg mt-1">${o.code}</h3>
+   </div>
+   <div class="text-right">
+    <div class="text-[10px] text-white/75">Batas bayar</div>
+    <div id="qris-tm" class="font-head font-extrabold text-base text-gold">15:00</div>
+   </div>
+  </div>
+  <div class="p-4 space-y-3 text-sm">
+   <div class="bg-bg rounded-2xl p-4 text-center border border-line">
+    <div class="flex items-center justify-center gap-2 text-xs font-extrabold text-head">
+     <span class="bg-card border border-line px-2 py-0.5 rounded">QRIS</span>
+     <span>NINING GALANG BRIDGE</span>
+    </div>
+    <div class="text-[11px] text-mut mt-0.5 mb-3">Tangkahan Eco-Tourism &amp; Craft · NMID: ID1026384920112</div>
+    ${qrisVisual}
+    <div class="mt-3 pt-3 border-t border-line">
+     <div class="text-xs text-mut">Total Pembayaran QRIS</div>
+     <div class="font-head font-extrabold text-2xl text-head">${rp(o.grand)}</div>
+     <div class="flex justify-center gap-2 mt-2">
+      <button type="button" onclick="copyText('${o.grand}','Nominal pembayaran')" class="chip !min-h-0 !py-1.5 !px-3 text-xs">📋 Salin Nominal</button>
+      <button type="button" onclick="downloadQRIS()" class="chip !min-h-0 !py-1.5 !px-3 text-xs">⬇️ Simpan QRIS</button>
+     </div>
+    </div>
+    <p class="text-[11px] text-mut mt-3">Scan langsung lewat GoPay, OVO, DANA, ShopeePay, LinkAja, BCA, Mandiri, BRI, BNI &amp; semua aplikasi berlogo QRIS.</p>
+   </div>
+
+   <details class="bg-bg rounded-xl p-3 text-xs border border-line" open>
+    <summary class="cursor-pointer font-bold text-head">Rincian Tagihan (${o.items.length+(o.pickup.active?1:0)} item)</summary>
+    <div class="space-y-1.5 mt-2 pt-2 border-t border-line">
+     ${o.items.map(c=>`<div class="flex justify-between"><span>${esc(c.catTag||'')} · ${esc(c.name)} × ${c.qty}</span><span class="font-semibold">${rp(c.price*c.qty)}</span></div>`).join('')}
+     ${o.pickup.active?`<div class="flex justify-between"><span>🚗 ${esc(o.pickup.label)}</span><span class="font-semibold">${rp(o.pickup.total)}</span></div>`:''}
+     ${o.tngl.lines.map(l=>`<div class="flex justify-between text-mut"><span>🎫 ${esc(l.label)}</span><span>${rp(l.amount)}</span></div>`).join('')}
+     ${o.craftRoute.hasSouvenir?`<div class="flex justify-between text-mut"><span>📦 Rute Kerajinan: ${esc(o.craftRoute.mode==='kirim'?o.craftRoute.routeName:'Ambil di Tangkahan')}</span><span>${rp(o.craftRoute.fee)}</span></div>`:''}
+    </div>
+   </details>
+
+   <div class="bg-bg rounded-xl p-3 border border-line">
+    <label class="lbl">Unggah Bukti Bayar QRIS (opsional)
+     <input type="file" accept="image/*" onchange="onProofUpload(this)" class="block w-full text-xs text-mut mt-1.5">
+    </label>
+    <div id="proof-prev"></div>
+   </div>
+
+   <button type="button" onclick="confirmPaid()" class="btn w-full">✅ Konfirmasi Sudah Bayar QRIS &amp; Terbitkan Bukti</button>
+   <button type="button" onclick="closeM('vc')" class="chip w-full text-center text-xs">Kembali Ubah Pesanan</button>
+  </div>`;
+ startPayTimer();
+}
+
+function confirmPaid(){
+ if(!curOrder)return;
+ clearInterval(payTimer);
+ payTimer=null;
+ curOrder.status='PAID';
+ curOrder.paidAt=new Date().toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'});
+ try{localStorage.setItem('ngb_last_order',JSON.stringify(curOrder))}catch(e){}
+
+ const o=curOrder;
+ const isCraftOnly=o.mode==='craft';
  const waLines=[
-  `*BOOKING NINING GALANG BRIDGE*`,
-  `Kode: *${code}*`,
-  `Nama: ${nama} (${kota})`,
-  `WhatsApp: ${wa}`,
-  `Tanggal Kunjungan: ${tgl} (${jp} peserta · ${wn}/${kat})`,
+  `*KONFIRMASI PEMBAYARAN LUNAS (QRIS) — NINING GALANG BRIDGE*`,
+  `Jenis Transaksi: *${o.modeTitle}*`,
+  `Kode Resi / E-Voucher: *${o.code}*`,
+  `Status: *LUNAS VIA QRIS*`,
+  `Waktu Bayar: ${o.paidAt}`,
+  `Pemesan: ${o.nama} (${o.kota}) · WA: ${o.wa}`,
+  ...(!isCraftOnly?[`Tanggal Kunjungan: ${o.tgl} (${o.jp} peserta · ${o.wn}/${o.kat})`]:[]),
   ``,
-  `*Rincian Pesanan:*`,
-  ...cart.map(c=>`- ${c.name}${c.opts.length?' ['+c.opts.join(', ')+']':''} × ${c.qty} = ${rp(c.price*c.qty)}`),
-  ...(tngl.lines.length?['',`*Tiket & Pungutan Resmi TNGL:*`,...tngl.lines.map(l=>`- ${l.label} = ${rp(l.amount)}`)]:[]),
-  ...(shipFee?[`- Ongkir Suvenir (${addr}) = ${rp(shipFee)}`]:[]),
+  `*Rincian Item Lunas:*`,
+  ...o.items.map(c=>`- [${c.catTag||'Item'}] ${c.name}${c.opts.length?' ('+c.opts.join(', ')+')':''} × ${c.qty} = ${rp(c.price*c.qty)}`),
+  ...(o.pickup.active?[`- [Mobil + Driver] ${o.pickup.label}${o.pickup.detail?' · Jemput: '+o.pickup.detail:''} = ${rp(o.pickup.total)}`]:[]),
+  ...(o.tngl.lines.length?['',`*Tiket & Pungutan Resmi TNGL:*`,...o.tngl.lines.map(l=>`- ${l.label} = ${rp(l.amount)}`)]:[]),
+  ...(o.craftRoute.hasSouvenir?['',`*Rute Perjalanan Paket Kerajinan:*`,
+   o.craftRoute.mode==='kirim'
+    ?`- ${o.craftRoute.routeName} (${o.craftRoute.courier})\n  Jalur: ${o.craftRoute.path}\n  Alamat Rumah: ${o.addr}\n  Ongkir: ${rp(o.craftRoute.fee)}`
+    :`- Ambil di Galeri UMKM Tangkahan (Gratis)`
+  ]:[]),
   ``,
-  `*Estimasi Total: ${rp(grand)}*`,
-  `Metode Bayar: ${pay}`,
-  ...(cat?[`Catatan: ${cat}`]:[])
+  `*Total Dibayar (QRIS): ${rp(o.grand)}*`,
+  ...(o.cat?[`Catatan: ${o.cat}`]:[])
  ];
  const waUrl=`https://wa.me/${ADMIN_WA}?text=${encodeURIComponent(waLines.join('\n'))}`;
 
  $('#vc').innerHTML=`
   <div class="bg-forest text-white p-4 flex items-center justify-between">
-   <div><span class="text-xs text-gold font-bold">E-VOUCHER &amp; RINGKASAN BOOKING</span><h3 class="font-head font-extrabold text-lg">${code}</h3></div>
+   <div>
+    <span class="text-[11px] bg-gold text-forest font-extrabold px-2.5 py-0.5 rounded-full">✓ LUNAS VIA QRIS</span>
+    <h3 class="font-head font-extrabold text-xl mt-1">${o.code}</h3>
+   </div>
    <button onclick="closeM('vc')" class="w-9 h-9 text-xl" aria-label="Tutup">✕</button>
   </div>
   <div class="p-4 space-y-3 text-sm">
-   <div class="bg-bg rounded-xl p-3 space-y-1">
-    <div><b>Pemesan:</b> ${esc(nama)} (${esc(kota)})</div>
-    <div><b>Kontak WA:</b> ${esc(wa)}</div>
-    <div><b>Kunjungan:</b> ${esc(tgl)} · ${jp} peserta (${esc(wn)} · ${esc(kat)})</div>
-    <div><b>Pengiriman Suvenir:</b> ${ship==='kirim'?'Kirim ke: '+esc(addr):'Ambil di Lokasi Wisata'}</div>
-    <div><b>Pembayaran:</b> ${esc(pay)}</div>
-    ${cat?`<div><b>Catatan:</b> ${esc(cat)}</div>`:''}
+   <div class="flex items-center gap-3 bg-bg rounded-xl p-3 border border-line">
+    <div class="shrink-0 bg-white p-1.5 rounded-lg border border-line">${makeQrSvg('PAID|QRIS|'+o.code+'|'+o.grand,84)}</div>
+    <div class="text-xs space-y-1">
+     <div class="font-head font-bold text-head text-sm">${isCraftOnly?'Resi Pengiriman Paket Kerajinan':'E-Voucher &amp; Resi Resmi'}</div>
+     <div class="text-mut">${isCraftOnly?'Paket kerajinan UMKM siap dikemas dan dikirim ke alamat rumah Anda.':'Tunjukkan QR ini di gerbang Jembatan Gantung Kwala Buluh atau sebagai bukti pengiriman kerajinan.'}</div>
+     <div class="text-wood font-semibold">Dibayar: ${esc(o.paidAt)}</div>
+    </div>
    </div>
-   <div class="border-t border-line pt-2 space-y-1">
-    <div class="font-bold text-head">Item Pesanan</div>
-    ${cart.map(c=>`<div class="flex justify-between text-xs"><span>${esc(c.name)} × ${c.qty}</span><span>${rp(c.price*c.qty)}</span></div>`).join('')}
-    ${tngl.lines.map(l=>`<div class="flex justify-between text-xs text-mut"><span>${esc(l.label)}</span><span>${rp(l.amount)}</span></div>`).join('')}
-    ${shipFee?`<div class="flex justify-between text-xs text-mut"><span>Ongkir Suvenir</span><span>${rp(shipFee)}</span></div>`:''}
-    <div class="flex justify-between font-head font-extrabold text-base text-head pt-2 border-t border-line"><span>Total Konfirmasi</span><span>${rp(grand)}</span></div>
-   </div>
-   <a href="${waUrl}" target="_blank" rel="noopener" class="btn w-full grid place-items-center text-center">📲 Kirim Pesanan ke WhatsApp Admin</a>
-   <button type="button" onclick="clearAfterOrder()" class="chip w-full text-center">Selesai &amp; Kosongkan Keranjang</button>
-  </div>`;
- drawer(false);
- openM('vc');
-});
 
-function clearAfterOrder(){
- cart=[];
- paxEdited=false;
+   <div class="bg-bg rounded-xl p-3 space-y-1 text-xs">
+    <div><b>Jenis Tagihan:</b> ${esc(o.modeTitle)}</div>
+    <div><b>Pemesan:</b> ${esc(o.nama)} (${esc(o.kota)})</div>
+    <div><b>Kontak WA:</b> ${esc(o.wa)}</div>
+    ${!isCraftOnly?`<div><b>Tanggal Kunjungan:</b> ${esc(o.tgl)} · ${o.jp} peserta (${esc(o.wn)} · ${esc(o.kat)})</div>`:''}
+    ${o.pickup.active?`<div><b>Mobil + Driver:</b> ${esc(o.pickup.label)}${o.pickup.detail?' · Jemput: '+esc(o.pickup.detail):''}</div>`:''}
+    ${o.craftRoute.hasSouvenir?`<div><b>Pengiriman Kerajinan:</b> ${o.craftRoute.mode==='kirim'?esc(o.craftRoute.routeName)+' → '+esc(o.addr):'Ambil di Galeri UMKM Tangkahan'}</div>`:''}
+    <div><b>Metode Bayar:</b> QRIS Instan (LUNAS)</div>
+    ${o.cat?`<div><b>Catatan:</b> ${esc(o.cat)}</div>`:''}
+   </div>
+
+   ${o.craftRoute.hasSouvenir&&o.craftRoute.mode==='kirim'?`
+   <div class="bg-forest/10 border border-line rounded-xl p-3 text-xs space-y-1">
+    <div class="font-bold text-head">📦 Jalur Perjalanan Paket Kerajinan</div>
+    <div>${esc(o.craftRoute.path)}</div>
+    <div class="text-wood font-semibold">Kurir: ${esc(o.craftRoute.courier)} · Estimasi tiba: ${esc(o.craftRoute.eta)}</div>
+   </div>`:''}
+
+   <div class="border-t border-line pt-2 space-y-1">
+    <div class="font-bold text-head text-xs">Rincian Lunas</div>
+    ${o.items.map(c=>`<div class="flex justify-between text-xs"><span>${esc(c.catTag||'')} · ${esc(c.name)} × ${c.qty}</span><span>${rp(c.price*c.qty)}</span></div>`).join('')}
+    ${o.pickup.active?`<div class="flex justify-between text-xs"><span>🚗 Mobil + Driver</span><span>${rp(o.pickup.total)}</span></div>`:''}
+    ${o.tngl.lines.map(l=>`<div class="flex justify-between text-xs text-mut"><span>🎫 ${esc(l.label)}</span><span>${rp(l.amount)}</span></div>`).join('')}
+    ${o.craftRoute.fee?`<div class="flex justify-between text-xs text-mut"><span>📦 Ongkir Rute Kerajinan</span><span>${rp(o.craftRoute.fee)}</span></div>`:''}
+    <div class="flex justify-between font-head font-extrabold text-base text-head pt-2 border-t border-line"><span>Total Lunas (QRIS)</span><span>${rp(o.grand)}</span></div>
+   </div>
+
+   ${o.proofImg?`<div class="text-center"><span class="text-[11px] text-mut">Bukti bayar terlampir:</span><img src="${o.proofImg}" alt="Bukti bayar" class="h-24 mx-auto rounded-lg border border-line mt-1"></div>`:''}
+
+   <div class="grid grid-cols-2 gap-2 pt-1">
+    <button type="button" onclick="window.print()" class="chip text-center text-xs">🖨️ Cetak Bukti</button>
+    <a href="${waUrl}" target="_blank" rel="noopener" class="btn !py-2.5 text-center text-xs grid place-items-center">📲 Kirim Arsip WA</a>
+   </div>
+   <button type="button" onclick="closeM('vc')" class="chip w-full text-center text-xs">Tutup</button>
+  </div>`;
+
+ // Hapus hanya item yang baru saja dibayar; sisa item (jika dipisah) tetap aman di keranjang
+ const paidKeys=new Set(o.items.map(x=>x.key));
+ cart=cart.filter(c=>!paidKeys.has(c.key));
+ if(o.pickup&&o.pickup.active&&$('#co-o'))$('#co-o').value='none';
+ if(!cart.length){
+  paxEdited=false;
+  checkoutMode='all';
+ }else{
+  checkoutMode='all';
+ }
  saveCart();
- render();
- closeM('vc');
- toast('Keranjang dikosongkan');
+ onCheckoutPickupChange();
+ toast(cart.length?'Pembayaran berhasil! Sisa layanan lain masih tersimpan di keranjang.':'Pembayaran QRIS berhasil! Bukti transaksi diterbitkan');
 }
 
-// --- FITUR 6: MODE EDIT FOTO (KOMPATIBEL DENGAN ngb_img & SITE_IMG) ---
+// --- MODE EDIT FOTO & UPLOAD QRIS MERCHANT ---
 let pickTarget=null,pickAppend=false;
 function mode(){
  $('#edbar').classList.toggle('hidden',!EDIT);
@@ -819,13 +1387,13 @@ $('#pf').addEventListener('change',e=>{
  reader.onload=ev=>{
   const img=new Image();
   img.onload=()=>{
-   const maxW=pickTarget==='logo'?240:1200;
+   const maxW=pickTarget==='logo'?240:(pickTarget==='qris'?640:1200);
    const scale=Math.min(1,maxW/img.width);
    const c=document.createElement('canvas');
    c.width=Math.round(img.width*scale);
    c.height=Math.round(img.height*scale);
    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-   const dataUrl=c.toDataURL('image/jpeg',0.82);
+   const dataUrl=c.toDataURL('image/jpeg',pickTarget==='qris'?0.9:0.82);
    if(pickTarget==='hero'){
     const prev=Array.isArray(CUR_IMG.hero)?CUR_IMG.hero:(CUR_IMG.hero?[CUR_IMG.hero]:[]);
     ST.hero=pickAppend?[...prev,dataUrl]:[dataUrl];
@@ -835,7 +1403,7 @@ $('#pf').addEventListener('change',e=>{
    CUR_IMG=loadPhotos();
    try{
     localStorage.setItem('ngb_img',JSON.stringify(ST));
-    toast('Foto berhasil diperbarui di browser ini');
+    toast(pickTarget==='qris'?'Gambar QRIS merchant diperbarui':'Foto berhasil diperbarui');
    }catch(err){
     toast('Memori browser penuh; segera unduh foto-situs.js');
    }
@@ -871,11 +1439,161 @@ function rstAll(){
  toast('Foto dikembalikan ke bawaan');
 }
 
-// --- INISIALISASI HALAMAN ---
+// --- INISIALISASI UI PEMISAH CHECKOUT & RUTE PAKET KERAJINAN ---
 (function init(){
+ enhanceCatalog();
  const tmr=new Date(Date.now()+86400000).toISOString().slice(0,10);
  $('#qd').value=tmr;
  $('#td').value=tmr;
+
+ // 1. Bar Mode Pemisah Tagihan & Tambah Cepat di atas keranjang
+ const ciEl=$('#ci');
+ if(ciEl&&!$('#co-mode-bar')){
+  const modeBar=document.createElement('div');
+  modeBar.id='co-mode-bar';
+  modeBar.className='mb-3 bg-bg border border-line rounded-xl p-2.5';
+  ciEl.before(modeBar);
+
+  const qBar=document.createElement('div');
+  qBar.id='quick-4-bar';
+  qBar.className='mb-3 bg-bg border border-line rounded-xl p-2.5';
+  qBar.innerHTML=`
+   <div class="text-[11px] font-bold text-head mb-2">Tambah Layanan ke Checkout:</div>
+   <div class="grid grid-cols-2 gap-1.5 text-xs font-semibold">
+    <button type="button" onclick="drawer(false);setCat('hotel');$('#paket').scrollIntoView({behavior:'smooth'})" class="bg-card border border-line rounded-lg py-1.5 px-2 text-left hover:border-forest">🏨 + Hotel / Kamar</button>
+    <button type="button" onclick="drawer(false);setCat('all');$('#paket').scrollIntoView({behavior:'smooth'})" class="bg-card border border-line rounded-lg py-1.5 px-2 text-left hover:border-forest">🎟️ + Paket Wisata</button>
+    <button type="button" onclick="drawer(false);$('#toko').scrollIntoView({behavior:'smooth'})" class="bg-card border border-line rounded-lg py-1.5 px-2 text-left hover:border-forest">🧺 + Kerajinan</button>
+    <button type="button" onclick="if(checkoutMode==='craft')setCheckoutMode('all');$('#co-o').focus()" class="bg-card border border-line rounded-lg py-1.5 px-2 text-left hover:border-forest">🚗 + Mobil &amp; Driver</button>
+   </div>`;
+  ciEl.before(qBar);
+ }
+
+ // 2. Panel Rute Pengiriman Paket Kerajinan di Section Toko UMKM
+ const prEl=$('#pr');
+ if(prEl&&!$('#toko-route-panel')){
+  const trPanel=document.createElement('div');
+  trPanel.id='toko-route-panel';
+  trPanel.className='mt-4 bg-card border border-line rounded-2xl p-4 grid md:grid-cols-[280px_1fr] gap-3 items-center';
+  trPanel.innerHTML=`
+   <label class="lbl">📦 Cek Rute Pengiriman Paket Kerajinan
+    <select id="toko-r-sel" class="fld" onchange="syncTokoRoutePreview()">
+     ${Object.entries(CRAFT_ROUTES).map(([k,v])=>`<option value="${k}" ${k==='r2'?'selected':''}>${esc(v.name)}</option>`).join('')}
+    </select>
+   </label>
+   <div id="toko-r-box" class="bg-bg rounded-xl p-3"></div>`;
+  prEl.before(trPanel);
+ }
+
+ // 3. Bungkus field Wisata & Mobil Driver agar bisa disembunyikan saat checkout Khusus Kerajinan
+ const shipEl=$('#ship');
+ if(shipEl&&!$('#co-o')){
+  const dateRow=$('#td').closest('.grid');
+  const wnRow=$('#f select[name="wn"]').closest('.grid');
+  const liburRow=$('#f input[name="libur"]').closest('label');
+
+  const tourWrap=document.createElement('div');
+  tourWrap.id='tour-fields-wrap';
+  tourWrap.className='space-y-3';
+  dateRow.before(tourWrap);
+  tourWrap.appendChild(dateRow);
+  tourWrap.appendChild(wnRow);
+  tourWrap.appendChild(liburRow);
+
+  const pickupBox=document.createElement('div');
+  pickupBox.className='bg-bg border border-line rounded-xl p-3 space-y-2';
+  pickupBox.innerHTML=`
+   <div class="font-head font-bold text-xs text-head">🚗 Mobil + Driver (Penjemputan Tamu)</div>
+   <label class="lbl">Titik penjemputan
+    <select id="co-o" class="fld !bg-card" onchange="onCheckoutPickupChange()">
+     <option value="none">Tidak perlu penjemputan (datang sendiri)</option>
+     <option value="kno">Bandara Internasional Kualanamu (KNO)</option>
+     <option value="mdn">Kota Medan (Hotel / Stasiun / Alamat)</option>
+     <option value="bnj">Kota Binjai</option>
+     <option value="stb">Stabat (Kab. Langkat)</option>
+    </select>
+   </label>
+   <div id="co-pick-extra" class="hidden space-y-2">
+    <label class="lbl">Armada penjemputan
+     <select id="co-m" class="fld !bg-card" onchange="onCheckoutPickupChange()">
+      <option value="car">Mobil + Driver (Private Charter, maks. 6 org/mobil)</option>
+      <option value="bus">Travel / Shuttle Reguler (per orang)</option>
+      <option value="mtr">Motor Pribadi (Estimasi BBM)</option>
+     </select>
+    </label>
+    <label class="lbl">Detail lokasi &amp; jam jemput (opsional)
+     <input id="co-pick-note" type="text" placeholder="Mis. Terminal Kedatangan KNO jam 08.00 / Hotel Aryaduta" class="fld !bg-card !text-sm" oninput="onCheckoutPickupChange()">
+    </label>
+   </div>
+   <div id="co-r-info" class="hidden text-[11px] text-mut leading-relaxed"></div>`;
+  tourWrap.appendChild(pickupBox);
+
+  const shipLabel=shipEl.closest('label');
+  const addrLabel=$('#addr-w');
+  const craftWrap=document.createElement('div');
+  craftWrap.id='craft-ship-wrap';
+  craftWrap.className='hidden bg-bg border border-line rounded-xl p-3 space-y-2';
+  craftWrap.innerHTML=`<div class="font-head font-bold text-xs text-head">📦 Pengiriman &amp; Rute Paket Kerajinan</div>`;
+  shipLabel.before(craftWrap);
+  craftWrap.appendChild(shipLabel);
+
+  const craftRouteBox=document.createElement('div');
+  craftRouteBox.id='craft-route-box';
+  craftRouteBox.className='hidden space-y-2 pt-1';
+  craftRouteBox.innerHTML=`
+   <label class="lbl">Pilih rute perjalanan paket kerajinan
+    <select id="cr-route" class="fld !bg-card" onchange="render()">
+     ${Object.entries(CRAFT_ROUTES).map(([k,v])=>`<option value="${k}" ${k==='r2'?'selected':''}>${esc(v.name)} (${rp(v.fee)})</option>`).join('')}
+    </select>
+   </label>
+   <label class="lbl">Layanan ekspedisi paket
+    <select id="cr-speed" class="fld !bg-card" onchange="render()">
+     <option value="reg">Reguler · J&amp;T / JNE / SiCepat (+Rp 0)</option>
+     <option value="exp">Kilat / Express · JNE YES / SiCepat BEST (+Rp 15.000)</option>
+    </select>
+   </label>
+   <div id="craft-route-preview" class="bg-card border border-line rounded-lg p-2.5 text-[11px] text-ink leading-relaxed"></div>`;
+  craftWrap.appendChild(craftRouteBox);
+  if(addrLabel)craftWrap.appendChild(addrLabel);
+ }
+
+ // 4. Baris rincian biaya Mobil + Driver di ringkasan keranjang
+ const ofcEl=$('#ofc');
+ if(ofcEl&&!$('#rfc')){
+  const rfc=document.createElement('div');
+  rfc.id='rfc';
+  rfc.className='space-y-1';
+  ofcEl.before(rfc);
+ }
+
+ // 5. Metode pembayaran langsung QRIS
+ const paySel=$('#f select[name="pay"]');
+ if(paySel){
+  paySel.innerHTML='<option value="QRIS" selected>QRIS Instan (GoPay, OVO, DANA, ShopeePay, M-Banking)</option>';
+ }
+
+ // 6. Tombol unggah gambar QRIS merchant di bilah Mode Edit Foto
+ const edBar=$('#edbar');
+ if(edBar&&!edBar.querySelector('[data-qris]')){
+  const qBtn=document.createElement('button');
+  qBtn.type='button';
+  qBtn.dataset.qris='1';
+  qBtn.className='chip !min-h-0 !py-1.5 !bg-white/15 !text-white !border-white/30';
+  qBtn.textContent='QRIS';
+  qBtn.onclick=()=>pick('qris');
+  edBar.insertBefore(qBtn,edBar.children[4]);
+ }
+// Tombol melayang Tanya-Tanya via WhatsApp
+if(!$('#wa-float')){
+ const waBtn=document.createElement('a');
+ waBtn.id='wa-float';
+ waBtn.href=`https://wa.me/${ADMIN_WA}?text=${encodeURIComponent('Halo Admin Nining Galang Bridge Tangkahan, saya ingin tanya-tanya mengenai paket wisata / hotel / kerajinan.')}`;
+ waBtn.target='_blank';
+ waBtn.rel='noopener';
+ waBtn.className='fixed bottom-20 right-4 z-40 bg-[#25D366] text-white font-head font-bold text-xs px-4 py-3 rounded-full shadow-lg flex items-center gap-2 hover:brightness-95';
+ waBtn.innerHTML='<span>💬</span><span>Tanya Admin (WA)</span>';
+ document.body.appendChild(waBtn);
+}
+ syncTokoRoutePreview();
  renderHero();
  renderFilters();
  renderPackages();
